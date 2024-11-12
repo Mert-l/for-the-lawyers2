@@ -6,10 +6,6 @@ app = Flask(__name__)
 @app.route("/")
 def home():
 
-    #  df = main.get_historical_prices_yfinance("NVDA")
-    #  main.plot_historical_prices(df, "NVDA") 
-    #  plot_url= "/static/pic_plot.png"
-     #return render_template('index.html', plot_url=plot_url)
      return render_template('home.html')
 
 @app.route("/search")  

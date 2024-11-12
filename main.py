@@ -3,6 +3,7 @@ import requests
 import yfinance as yf
 from datetime import datetime, timedelta
 import matplotlib.pyplot as plt
+plt.switch_backend('agg')
 from scipy import stats
 import pandas_market_calendars as mcal
 import numpy as np
@@ -20,7 +21,7 @@ warnings.simplefilter(action='ignore', category=FutureWarning)
 def get_historical_prices_adjusted_alpha(symbol, api_key):
     endpoint = "https://www.alphavantage.co/query"
     params = {
-        "function": "TIME_SERIES_DAILY_ADJUSTED",
+        "function": "TIME_SERIES_DAILY",
         "symbol": symbol,
         "apikey": api_key,
         "outputsize": "full"  # Get the full data
@@ -40,7 +41,7 @@ def get_historical_prices_adjusted_alpha(symbol, api_key):
 
     # Extract the required metrics
     try:
-        historical_data_adjusted = data['Time Series (Daily Adjusted)']
+        historical_data_adjusted = data['Time Series (Daily)']
 
         # Convert to DataFrame
         df = pd.DataFrame.from_dict(historical_data_adjusted, orient='index')
@@ -228,8 +229,11 @@ def compute_returns(df):
         -1) - monthly_first_days_adj_close) / monthly_first_days_adj_close
     annual_returns = (annual_first_days_adj_close.shift(-1) - annual_first_days_adj_close) / annual_first_days_adj_close
 
-    return monthly_returns.dropna().to_frame(name="Monthly Returns"), annual_returns.dropna().to_frame(
-        name="Annual Returns")
+
+    print("heeere: ",  monthly_returns.dropna())
+    print(monthly_returns.columns)
+
+    return monthly_returns.dropna().to_frame(name="Monthly Returns"), annual_returns.dropna().to_frame(name="Annual Returns")
 
 def compute_last_two_years_returns(df):
 
@@ -248,6 +252,7 @@ def compute_last_two_years_returns(df):
     monthly_returns_last_two_years = monthly_returns.tail(24).dropna().to_frame(name="Monthly Returns")
 
     return monthly_returns_last_two_years, annual_returns.dropna().to_frame(name="Annual Returns")
+
 
 def normalize_stock_prices(df):
     normalized_prices = (df['Adj Close'] / df['Adj Close'].iloc[0]) * 1000
@@ -311,8 +316,10 @@ def plot_historical_prices(df, symbol):
     df[close_col].plot(figsize=(14, 7), title=f"Historical Close Prices for {symbol}", grid=True)
     plt.xlabel("Date")
     plt.ylabel("Close Price")
-    plt.show()
-
+    # plt.show()
+    plt.savefig(f'static/history/{symbol}.png')  # Save to 'static' folder
+    plt.close()
+#================================================================================================
 def analyze_distribution_of_returns(symbol, monthly_returns, annual_returns):
     # Descriptive statistics
     monthly_stats = {
@@ -345,23 +352,55 @@ def analyze_distribution_of_returns(symbol, monthly_returns, annual_returns):
     axes[1].set_ylabel('Frequency')
 
     plt.tight_layout()
-    plt.show()
+    #plt.show()
+    plt.savefig(f'static/stats/{symbol}.png', bbox_inches='tight')  # Save with tighter bounding box
+    plt.close() 
 
     return monthly_stats, annual_stats
 
+# def financial_ratios_table(symbol, df):
+#     col_widths = [max(len(str(max(df[col]))), len(col)) * 0.02 for col in df.columns]
+
+#     fig, ax = plt.subplots(figsize=(12, 4))
+#     ax.axis('off')
+#     tbl = ax.table(cellText=df.values, colLabels=df.columns, loc='center', cellLoc = 'center', colWidths=col_widths)
+
+#     tbl.auto_set_font_size(False)
+#     tbl.set_fontsize(10)
+#     tbl.scale(1.2, 1.2)
+#     plt.title(f"Financial Ratios table for {symbol}: ")
+#     #plt.show()
+#     plt.savefig(f'static/ratios/{symbol}.png')  # Save to 'static' folder
+#     plt.close()
 def financial_ratios_table(symbol, df):
-    col_widths = [max(len(str(max(df[col]))), len(col)) * 0.02 for col in df.columns]
+    # Calculate dynamic figure size based on DataFrame dimensions
+    num_rows, num_cols = df.shape
+    fig_width = min(18, 2 + num_cols * 1.5)  # Limit max width
+    fig_height = min(12, 1 + num_rows * 0.5)  # Limit max height
+    
+    # Create figure and axis
+    fig, ax = plt.subplots(figsize=(fig_width, fig_height))
+    ax.axis('off')  # Hide axes
 
-    fig, ax = plt.subplots(figsize=(12, 4))
-    ax.axis('off')
-    tbl = ax.table(cellText=df.values, colLabels=df.columns, loc='center', cellLoc = 'center', colWidths=col_widths)
-
+    # Set up table with improved scaling
+    tbl = ax.table(cellText=df.values, colLabels=df.columns, loc='center', cellLoc='center')
+    
+    # Adjust font size and cell padding for readability
     tbl.auto_set_font_size(False)
     tbl.set_fontsize(10)
     tbl.scale(1.2, 1.2)
-    plt.title(f"Financial Ratios table for {symbol}: ")
-    plt.show()
+
+    # Make columns fit by setting specific column widths
+    col_widths = [max(len(str(val)) for val in df[col].astype(str)) * 0.02 + 0.1 for col in df.columns]
+    for i, col_width in enumerate(col_widths):
+        tbl.auto_set_column_width(i)
     
+    # Improve title appearance
+    plt.title(f"Financial Ratios Table for {symbol}", fontsize=14, fontweight='bold')
+
+    # Save the table image
+    plt.savefig(f'static/ratios/{symbol}.png', bbox_inches='tight')  # Save with tighter bounding box
+    plt.close()    
 
 #Needs to be revised
 '''
@@ -436,9 +475,22 @@ def print_full_dataframe(df):
 
 
 
+# print(get_historical_prices_adjusted_alpha("NVDA", 'VUY48M86AF47MVIJ'))
+#df = get_historical_prices_adjusted_alpha("NVDA", 'MMZPRA214JVSGP22')
+# df = get_historical_prices_yfinance("NVDA")
+# monthly_returns, annual_returns = compute_returns(df)
+# print("RESULTS:  ", monthly_returns)
+# analyze_distribution_of_returns("NVDA", monthly_returns['Monthly Returns'], annual_returns['Annual Returns'])
+#historical_prices = plot_historical_prices(df, "NVDA") 
+# financial_ratios = financial_ratios_table("NVDA", df)
 
 
 
+# symbol = "NVDA"
+# df = missing_values_detection(symbol, df)
+# df = outliers_detection(symbol, df)
+# df = detection_duplicates(symbol, df)
+# plot_historical_prices(df, "NVDA")
 
 
 

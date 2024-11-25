@@ -16,7 +16,7 @@ import warnings
 warnings.simplefilter(action='ignore', category=FutureWarning)
 
 
-#Fetch the data from various sources
+# Fetch the data from various sources
 
 def get_historical_prices_adjusted_alpha(symbol, api_key):
     endpoint = "https://www.alphavantage.co/query"
@@ -46,6 +46,9 @@ def get_historical_prices_adjusted_alpha(symbol, api_key):
         # Convert to DataFrame
         df = pd.DataFrame.from_dict(historical_data_adjusted, orient='index')
 
+        # Rename columns to match OHLC format
+        df.columns = ['open', 'high', 'low', 'close', 'volume']
+
         # Convert string values to float
         for column in df.columns:
             df[column] = df[column].astype(float)
@@ -64,7 +67,7 @@ def get_historical_prices_adjusted_alpha(symbol, api_key):
         print(f"Error fetching historical adjusted data for {symbol}. Data received: {data}")
         return None
 
-#yfinance
+# yfinance
 def get_historical_prices_yfinance(symbol):
     # Fetch data for the stock symbol from yfinance
     end_date = datetime.now()
@@ -78,7 +81,7 @@ def get_historical_prices_yfinance(symbol):
         print(f"Error fetching historical data for {symbol}. Error: {str(e)}")
         return None
 
-#Alpha Vantage Financial data for ratios, with some tweaking it can be used to retrieve 5 years of data, but would need further coding in extract_convert_and_compute_alpha_data 
+# Alpha Vantage Financial data for ratios, with some tweaking it can be used to retrieve 5 years of data, but would need further coding in extract_convert_and_compute_alpha_data 
 def get_alpha_vantage_data(api_key, symbol):
     base_url = "https://www.alphavantage.co/query"
 
@@ -225,8 +228,7 @@ def compute_returns(df):
     annual_first_days_adj_close = df.resample('AS').first()['Adj Close']
 
     # Calculating the monthly and annual returns
-    monthly_returns = (monthly_first_days_adj_close.shift(
-        -1) - monthly_first_days_adj_close) / monthly_first_days_adj_close
+    monthly_returns = (monthly_first_days_adj_close.shift(-1) - monthly_first_days_adj_close) / monthly_first_days_adj_close
     annual_returns = (annual_first_days_adj_close.shift(-1) - annual_first_days_adj_close) / annual_first_days_adj_close
 
 
@@ -244,8 +246,7 @@ def compute_last_two_years_returns(df):
     annual_first_days_adj_close = df.resample('AS').first()['Adj Close']
 
     # Calculating the monthly and annual returns
-    monthly_returns = (monthly_first_days_adj_close.shift(
-        -1) - monthly_first_days_adj_close) / monthly_first_days_adj_close
+    monthly_returns = (monthly_first_days_adj_close.shift(-1) - monthly_first_days_adj_close) / monthly_first_days_adj_close
     annual_returns = (annual_first_days_adj_close.shift(-1) - annual_first_days_adj_close) / annual_first_days_adj_close
 
     # Filtering the monthly returns for the last 24 months (2 years)
@@ -269,7 +270,7 @@ def extract_convert_and_compute_alpha_data(data):
     #netIncome = float(data['netIncome'])
     capitalExpenditures = float(data['capitalExpenditures'])
     # For 'dividendPayoutPreferredStock', checking if it's not 'None' before converting
-    #dividendPayoutPreferredStock = float(data['dividendPayoutPreferredStock']) if data['dividendPayoutPreferredStock'] != 'None' else None
+    dividendPayoutPreferredStock = float(data['dividendPayoutPreferredStock']) if data['dividendPayoutPreferredStock'] != 'None' else None
     totalRevenue = float(data['totalRevenue'])
 
     # Calculate
@@ -319,7 +320,8 @@ def plot_historical_prices(df, symbol):
     # plt.show()
     plt.savefig(f'static/history/{symbol}.png')  # Save to 'static' folder
     plt.close()
-#================================================================================================
+
+
 def analyze_distribution_of_returns(symbol, monthly_returns, annual_returns):
     # Descriptive statistics
     monthly_stats = {
@@ -503,3 +505,43 @@ API_KEY = "NOG8FOUWT300SEL6"
 
 # List of stock symbols
 stocks = ["AAPL","MSFT", "GOOG", "NVDA", "META", "AMZN", "TSLA", "RACE",  "KO", "PG", "MA", "COST", "DIS", "TRGP", "SQ", "PYPL", "INTC", "C", "ADBE", "BX"]
+
+
+
+
+
+def main():
+    
+    api_key = 'NOG8FOUWT300SEL6'
+    symbol = 'AAPL' 
+
+    # Test get_historical_prices_adjusted_alpha
+    print("Testing get_historical_prices_adjusted_alpha...")
+    df_alpha = get_historical_prices_adjusted_alpha(symbol, api_key)
+    if df_alpha is not None:
+        print("\nAlpha Vantage Adjusted Historical Prices (first 5 rows):")
+        print(df_alpha.head())
+    else:
+        print("No data retrieved from get_historical_prices_adjusted_alpha.")
+
+    # Test get_historical_prices_yfinance
+    print("\nTesting get_historical_prices_yfinance...")
+    df_yfinance = get_historical_prices_yfinance(symbol)
+    if df_yfinance is not None:
+        print("\nyfinance Historical Prices (first 5 rows):")
+        print(df_yfinance.head())
+    else:
+        print("No data retrieved from get_historical_prices_yfinance.")
+
+    # Test get_alpha_vantage_data
+    print("\nTesting get_alpha_vantage_data...")
+    financial_data = get_alpha_vantage_data(api_key, symbol)
+    if financial_data is not None:
+        print("\nAlpha Vantage Financial Data:")
+        for key, value in financial_data.items():
+            print(f"{key}: {value}")
+    else:
+        print("No data retrieved from get_alpha_vantage_data.")
+
+if __name__ == "__main__":
+    main()

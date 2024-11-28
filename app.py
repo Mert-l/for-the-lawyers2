@@ -2,6 +2,23 @@ from flask import Flask, render_template, request, redirect, url_for, flash
 from main import get_historical_prices_yfinance, compute_returns, plot_historical_prices
 from main import analyze_distribution_of_returns, get_alpha_vantage_data, extract_convert_and_compute_alpha_data
 import os
+import pandas as pd
+import requests
+import yfinance as yf
+from datetime import datetime, timedelta
+import matplotlib.pyplot as plt
+from scipy import stats
+import numpy as np
+import seaborn as sns
+import warnings
+
+
+# Import API key from config.py with error handling
+try:
+    from config import ALPHA_VANTAGE_API_KEY
+except ImportError:
+    raise ImportError("Please ensure that config.py exists and contains the ALPHA_VANTAGE_API_KEY.")
+
 
 app = Flask(__name__)
 app.secret_key = 'your_secret_key'  # Change this to a real secret key

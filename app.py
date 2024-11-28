@@ -6,7 +6,6 @@ import os
 app = Flask(__name__)
 app.secret_key = 'your_secret_key'  # Change this to a real secret key
 
-# Setup routes
 @app.route('/', methods=['GET', 'POST'])
 def index():
     if request.method == 'POST':
@@ -14,13 +13,12 @@ def index():
         return redirect(url_for('result', symbol=symbol))
     return render_template('index.html')
 
-
 @app.route('/result/<symbol>')
 def result(symbol):
     try:
         # Fetch historical prices using yfinance
         df_yfinance = get_historical_prices_yfinance(symbol)
-
+      
         if df_yfinance is not None and not df_yfinance.empty:
             # Ensure the index is datetime
             df_yfinance.index = pd.to_datetime(df_yfinance.index)
@@ -36,7 +34,7 @@ def result(symbol):
 
             # Fetch financial data from Alpha Vantage
             financial_data = get_alpha_vantage_data(ALPHA_VANTAGE_API_KEY, symbol)
-
+            
             if financial_data is not None:
                 # Extract and compute financial ratios
                 ratios_df = extract_convert_and_compute_alpha_data(financial_data)

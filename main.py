@@ -17,11 +17,11 @@ os.makedirs('static/history', exist_ok=True)
 os.makedirs('static/stats', exist_ok=True)
 os.makedirs('static/ratios', exist_ok=True)
 
-# Import API key from config.py with error handling
+# Import API key from config.py with some error handling for missing file or key
 try:
     from config import ALPHA_VANTAGE_API_KEY
 except ImportError:
-    raise ImportError("Please ensure that config.py exists and contains the ALPHA_VANTAGE_API_KEY.")
+    raise ImportError("Please ensure that config.py exists and contains ALPHA_VANTAGE_API_KEY = Alpha_key ")
 
 # Fetch historical prices using yfinance
 def get_historical_prices_yfinance(symbol):
@@ -43,10 +43,10 @@ def get_historical_prices_yfinance(symbol):
 # Compute monthly and annual returns
 def compute_returns(df):
     if 'Adj Close' not in df.columns or df.empty:
-        raise ValueError("'Adj Close' column is required in the dataframe and it must not be empty.")
+        raise ValueError("'Adj Close' column is required in the dataframe and it must not be empty. Check the data.")
     # Select 'Adj Close' and ensure it's a Series
     adj_close = df['Adj Close']
-    # If adj_close is a DataFrame, extract the first column
+    # If adj_close is a DataFrame, extract the first column. 
     if isinstance(adj_close, pd.DataFrame):
         adj_close = adj_close.iloc[:, 0]
     # Resample to get first 'Adj Close' value of each month/year
@@ -136,7 +136,7 @@ def analyze_distribution_of_returns(symbol, monthly_returns, annual_returns):
     plt.close()
     return monthly_stats, annual_stats
 
-# Generate financial ratios table
+# Generate the financial ratios table
 def financial_ratios_table(symbol, df):
     fig, ax = plt.subplots(figsize=(12, 2))
     ax.axis('off')
@@ -211,7 +211,8 @@ def extract_convert_and_compute_alpha_data(data):
     ]
     for field in fields:
         if field not in data or data[field] == 'None':
-            data[field] = '0'
+            raise ValueError(f"Missing or invalid value for required field: {field}")
+    
     try:
         # Convert strings to floats
         shortLongTermDebtTotal = float(data['shortLongTermDebtTotal'])

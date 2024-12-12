@@ -13,11 +13,11 @@ import seaborn as sns
 import warnings
 
 
-# Import API key from config.py with error handling
+# Import API key from config.py with some error handling for missing file or key
 try:
     from config import ALPHA_VANTAGE_API_KEY
 except ImportError:
-    raise ImportError("Please ensure that config.py exists and contains the ALPHA_VANTAGE_API_KEY.")
+    raise ImportError("Please ensure that config.py exists and contains ALPHA_VANTAGE_API_KEY = Alpha_key ")
 
 # Import functions from main.py
 from main import (

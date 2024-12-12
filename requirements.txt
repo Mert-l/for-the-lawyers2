@@ -1,8 +1,8 @@
+flask
 pandas
 requests
 yfinance
 matplotlib
 scipy
-pandas_market_calendars
 numpy
 seaborn

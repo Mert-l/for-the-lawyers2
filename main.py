@@ -259,7 +259,7 @@ def extract_convert_and_compute_alpha_data(data):
 
 def main():
     api_key = ALPHA_VANTAGE_API_KEY  # Use the API key imported from config.py
-    symbol = 'AAPL'  # Example stock symbol
+    symbol = input("Enter a stock symbol: ").upper()
 
     # Fetch historical prices using yfinance
     print("Fetching historical prices using yfinance...")

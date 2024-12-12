@@ -162,4 +162,6 @@ cython_debug/
 #.idea/
 
 config.py
-static/
+static/history/
+static/ratios/
+static/stats/

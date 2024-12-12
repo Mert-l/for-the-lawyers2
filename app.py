@@ -19,55 +19,49 @@ try:
 except ImportError:
     raise ImportError("Please ensure that config.py exists and contains the ALPHA_VANTAGE_API_KEY.")
 
+# Import functions from main.py
+from main import (
+    get_historical_prices_yfinance,
+    compute_returns,
+    plot_historical_prices,
+    get_alpha_vantage_data,
+    extract_convert_and_compute_alpha_data,
+    financial_ratios_table,
+    ALPHA_VANTAGE_API_KEY
+)
 
 app = Flask(__name__)
-app.secret_key = 'your_secret_key'  # Change this to a real secret key
 
-@app.route('/', methods=['GET', 'POST'])
-def index():
-    if request.method == 'POST':
-        symbol = request.form.get('symbol')
-        return redirect(url_for('result', symbol=symbol))
+@app.route('/')
+def home():
     return render_template('index.html')
 
-@app.route('/result/<symbol>')
-def result(symbol):
-    try:
-        # Fetch historical prices using yfinance
-        df_yfinance = get_historical_prices_yfinance(symbol)
-      
-        if df_yfinance is not None and not df_yfinance.empty:
-            # Ensure the index is datetime
-            df_yfinance.index = pd.to_datetime(df_yfinance.index)
+@app.route('/search', methods=['POST'])
+def search():
+    symbol = request.form.get('symbol').upper()
+    df_yfinance = get_historical_prices_yfinance(symbol)
+    
+    if df_yfinance is None or df_yfinance.empty:
+        return render_template('result.html', error=f"No data found for {symbol}.")
 
-            # Compute returns
-            monthly_returns, annual_returns = compute_returns(df_yfinance)
+    # Perform analysis
+    monthly_returns, annual_returns = compute_returns(df_yfinance)
+    plot_historical_prices(df_yfinance, symbol)
 
-            # Plot historical prices
-            plot_historical_prices(df_yfinance, symbol)
+    financial_data = get_alpha_vantage_data(ALPHA_VANTAGE_API_KEY, symbol)
+    if financial_data is not None:
+        ratios_df = extract_convert_and_compute_alpha_data(financial_data)
+        financial_ratios_table(symbol, ratios_df)
+    else:
+        ratios_df = None
 
-            # Analyze distribution of returns
-            monthly_stats, annual_stats = analyze_distribution_of_returns(symbol, monthly_returns, annual_returns)
+    return render_template(
+        'result.html',
+        symbol=symbol,
+        monthly_returns=monthly_returns.to_html(classes="table"),
+        annual_returns=annual_returns.to_html(classes="table"),
+        ratios_df=ratios_df.to_html(classes="table") if ratios_df is not None else "No financial data available."
+    )
 
-            # Fetch financial data from Alpha Vantage
-            financial_data = get_alpha_vantage_data(ALPHA_VANTAGE_API_KEY, symbol)
-            
-            if financial_data is not None:
-                # Extract and compute financial ratios
-                ratios_df = extract_convert_and_compute_alpha_data(financial_data)
-                if ratios_df is not None:
-                    # Render the result template
-                    return render_template('result.html', symbol=symbol, monthly_stats=monthly_stats, annual_stats=annual_stats, ratios=ratios_df.to_dict(orient='records'))
-                else:
-                    flash("Failed to compute financial ratios.")
-            else:
-                flash("No financial data retrieved from Alpha Vantage.")
-        else:
-            flash("No data retrieved from yfinance.")
-    except Exception as e:
-        flash(f"An error occurred while processing the symbol {symbol}. Error: {e}")
-
-    return render_template('index.html')
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     app.run(debug=True)

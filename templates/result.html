@@ -9,6 +9,7 @@
 <body>
     <div class="container">
         <h1>Results for {{ symbol }}</h1>
+
         {% if error %}
             <p>{{ error }}</p>
         {% else %}
@@ -17,15 +18,23 @@
                 <img src="{{ url_for('static', filename='stats/' + symbol + '.png') }}" alt="Return Distribution">
                 <img src="{{ url_for('static', filename='ratios/' + symbol + '.png') }}" alt="Financial Ratios">
             </div>
+
             <h2>Monthly Returns</h2>
-            {{ monthly_returns | safe }}
-            
+            <div class="monthly-returns">
+                {{ monthly_returns | safe }}
+            </div>
+
             <h2>Annual Returns</h2>
-            {{ annual_returns | safe }}
+            <div class="annual-returns">
+                {{ annual_returns | safe }}
+            </div>
 
             <h2>Financial Ratios</h2>
-            {{ ratios_df | safe }}
+            <div class="financial-ratios">
+                {{ ratios_df | safe }}
+            </div>
         {% endif %}
     </div>
 </body>
 </html>
+

@@ -3,36 +3,56 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stock Analysis Result</title>
+    <title>Stock Analysis Results</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
 <body>
     <div class="container">
-        <h1>Results for {{ symbol }}</h1>
+        <header class="header">
+            <h1>Results for <span class="highlight">{{ symbol }}</span></h1>
+        </header>
 
         {% if error %}
-            <p>{{ error }}</p>
+            <div class="error-message">
+                <p>{{ error }}</p>
+            </div>
         {% else %}
-            <div class="images">
-                <img src="{{ url_for('static', filename='history/' + symbol + '.png') }}" alt="Historical Prices">
-                <img src="{{ url_for('static', filename='stats/' + symbol + '.png') }}" alt="Return Distribution">
-                <img src="{{ url_for('static', filename='ratios/' + symbol + '.png') }}" alt="Financial Ratios">
-            </div>
+            <section class="images-section">
+                <h2>Visual Analysis</h2>
+                <div class="images">
+                    <figure>
+                        <img src="{{ url_for('static', filename='history/' + symbol + '.png') }}" alt="Historical Prices">
+                        <figcaption>Historical Prices</figcaption>
+                    </figure>
+                    <figure>
+                        <img src="{{ url_for('static', filename='stats/' + symbol + '.png') }}" alt="Return Distribution">
+                        <figcaption>Return Distribution</figcaption>
+                    </figure>
+                    <figure>
+                        <img src="{{ url_for('static', filename='ratios/' + symbol + '.png') }}" alt="Financial Ratios">
+                        <figcaption>Financial Ratios</figcaption>
+                    </figure>
+                </div>
+            </section>
 
-            <h2>Monthly Returns</h2>
-            <div class="monthly-returns">
-                {{ monthly_returns | safe }}
-            </div>
+            <section class="returns-section">
+                <h2>Monthly Returns</h2>
+                <div class="monthly-returns">
+                    {{ monthly_returns | safe }}
+                </div>
 
-            <h2>Annual Returns</h2>
-            <div class="annual-returns">
-                {{ annual_returns | safe }}
-            </div>
+                <h2>Annual Returns</h2>
+                <div class="annual-returns">
+                    {{ annual_returns | safe }}
+                </div>
+            </section>
 
-            <h2>Financial Ratios</h2>
-            <div class="financial-ratios">
-                {{ ratios_df | safe }}
-            </div>
+            <section class="ratios-section">
+                <h2>Financial Ratios</h2>
+                <div class="financial-ratios">
+                    {{ ratios_df | safe }}
+                </div>
+            </section>
         {% endif %}
     </div>
 </body>

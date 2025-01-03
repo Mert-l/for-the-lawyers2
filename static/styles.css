@@ -1,4 +1,4 @@
-body, h1, h2, p, div, section, figure {
+body, h1, h2, p, div, section, figure, button {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
@@ -76,13 +76,13 @@ figcaption {
     color: #cfcfcf;
 }
 
-.returns-section h2 {
+.returns-section h2, .ratios-section h2 {
     font-size: 1.8rem;
     margin-top: 40px;
     color: #00ff00;
 }
 
-.returns-section div {
+.returns-section div, .ratios-section div {
     margin: 20px 0;
     padding: 10px;
     background: #2e2e2e;
@@ -90,13 +90,26 @@ figcaption {
     border: 1px solid #444;
 }
 
-.ratios-section h2 {
-    font-size: 1.8rem;
+.action-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
     margin-top: 40px;
-    color: #00ff00;
 }
 
-.ratios-section div {
-    margin: 20px 0;
-    padding: 10px;
-    backgro
+button {
+    padding: 10px 20px;
+    font-size: 1rem;
+    font-weight: bold;
+    color: #000;
+    background-color: #00ff00;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: transform 0.3s ease, background-color 0.3s ease;
+}
+
+button:hover {
+    transform: scale(1.05);
+    background-color: #00cc00;
+}

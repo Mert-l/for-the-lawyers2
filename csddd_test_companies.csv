@@ -1,0 +1,11 @@
+id,company_name,domicile_country,is_eu_member_state,employee_count_fte,global_turnover_eur,eu_turnover_eur,royalties_global_eur,royalties_eu_eur,is_group_parent,franchising_model,is_pure_holding,aif_or_ucits,has_eu_branch
+1,SolarisTech Group AG,Germany,True,3420,1280000000,1010000000,4200000,3100000,True,False,False,False,False
+2,NoriFoods Holdings Ltd,Ireland,True,610,92000000,77000000,26000000,19000000,False,True,False,False,False
+3,Arcturus Mining Corp,Canada,False,8900,3800000000,523000000,0,0,True,False,False,False,True
+4,NeoPulse Innovations Inc.,USA,False,430,280000000,34000000,0,0,False,False,False,False,True
+5,HelioRetail Franchise SARL,France,True,220,145000000,138000000,36000000,29000000,False,True,False,False,False
+6,SkyReach Aerospace Plc,United Kingdom,False,7400,5100000000,370000000,0,0,True,False,False,False,True
+7,Verdanta BioChem A/S,Denmark,True,980,460000000,450000000,0,0,True,False,False,False,False
+8,BlueRiver Textiles Ltd,China,False,10200,780000000,250000000,0,0,True,False,False,False,True
+9,EuroGrid Infrastructure BV,Netherlands,True,1600,870000000,870000000,0,0,True,False,False,False,False
+10,UrbanMeal Brands GmbH,Austria,True,340,120000000,120000000,24500000,21000000,True,True,False,False,False

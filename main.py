@@ -1,323 +1,166 @@
-import os
 import pandas as pd
-import requests
-import yfinance as yf
-from datetime import datetime, timedelta
-import matplotlib.pyplot as plt
-from scipy import stats
-import numpy as np
-import seaborn as sns
-import warnings
+import re
+import random
 
-# Ignore FutureWarnings
-warnings.simplefilter(action='ignore', category=FutureWarning)
+# ------------------------------
+# Step 1: Load company dataset
+# ------------------------------
+data = {
+    "id": [1,2,3,4,5,6,7,8,9,10],
+    "company_name": [
+        "SolarisTech Group AG", "NoriFoods Holdings Ltd", "Arcturus Mining Corp",
+        "NeoPulse Innovations Inc.", "HelioRetail Franchise SARL", "SkyReach Aerospace Plc",
+        "Verdanta BioChem A/S", "BlueRiver Textiles Ltd", "EuroGrid Infrastructure BV",
+        "UrbanMeal Brands GmbH"
+    ],
+    "domicile_country": ["Germany","Ireland","Canada","USA","France","UK","Denmark","China","Netherlands","Austria"],
+    "is_eu_member_state": [True, True, False, False, True, False, True, False, True, True],
+    "employee_count_fte": [3420,610,8900,430,220,7400,980,10200,1600,340],
+    "global_turnover_eur": [1280000000,92000000,3800000000,280000000,145000000,5100000000,460000000,780000000,870000000,120000000],
+    "eu_turnover_eur": [1010000000,77000000,523000000,34000000,138000000,370000000,450000000,250000000,870000000,120000000],
+    "royalties_global_eur": [4200000,26000000,0,0,36000000,0,0,0,0,24500000],
+    "royalties_eu_eur": [3100000,19000000,0,0,29000000,0,0,0,0,21000000],
+    "is_group_parent": [True, False, True, False, False, True, True, True, True, True],
+    "franchising_model": [False, True, False, False, True, False, False, False, False, True],
+    "is_pure_holding": [False]*10,
+    "aif_or_ucits": [False]*10,
+    "has_eu_branch": [False, False, True, True, False, True, False, True, False, False]
+}
+df = pd.DataFrame(data)
 
-# Ensure necessary directories exist
-os.makedirs('static/history', exist_ok=True)
-os.makedirs('static/stats', exist_ok=True)
-os.makedirs('static/ratios', exist_ok=True)
+# ------------------------------
+# Step 2: Read directive text
+# ------------------------------
+# Use latin-1 or cp1252 to avoid encoding errors
+with open("OJ_L_202401760_EN_TXT (1).pdf", "r", encoding="latin-1") as f:
+    directive_text = f.read()
 
-# Import API key from config.py with some error handling for missing file or key
-try:
-    from config import ALPHA_VANTAGE_API_KEY
-except ImportError:
-    raise ImportError("Please ensure that config.py exists and contains ALPHA_VANTAGE_API_KEY = Alpha_key ")
+# ------------------------------
+# Step 3: Extract articles
+# ------------------------------
+article_pattern = r"(Article\s+\d+)(.*?)(?=(Article\s+\d+)|$)"
+articles = re.findall(article_pattern, directive_text, re.DOTALL)
+article_dict = {a[0]: a[1].strip() for a in articles}
 
-# Fetch historical prices using yfinance
-def get_historical_prices_yfinance(symbol):
-    end_date = datetime.now()
-    start_date = end_date - timedelta(days=5 * 365)  # Last 5 years
-    try:
-        df = yf.download(symbol, start=start_date, end=end_date)
-        if df.empty:
-            print("DataFrame is empty. Failed to fetch data.")
-            return None
-        # Flatten columns if they are MultiIndex
-        if isinstance(df.columns, pd.MultiIndex):
-            df.columns = df.columns.get_level_values(0)
-        return df
-    except Exception as e:
-        print(f"Error fetching historical data for {symbol}. Error: {str(e)}")
-        return None
+def extract_articles_from_text(text):
+    # Split text on "Article X" headings
+    pattern = r"(Article \d+[\s\S]*?)(?=Article \d+|$)"
+    matches = re.findall(pattern, text)
 
-# Compute monthly and annual returns
-def compute_returns(df):
-    if 'Adj Close' not in df.columns or df.empty:
-        raise ValueError("'Adj Close' column is required in the dataframe and it must not be empty. Check the data.")
-    # Select 'Adj Close' and ensure it's a Series
-    adj_close = df['Adj Close']
-    # If adj_close is a DataFrame, extract the first column. 
-    if isinstance(adj_close, pd.DataFrame):
-        adj_close = adj_close.iloc[:, 0]
-    # Resample to get first 'Adj Close' value of each month/year
-    monthly_prices = adj_close.resample('MS').first()
-    annual_prices = adj_close.resample('AS').first()
-    # Compute returns
-    monthly_returns = monthly_prices.pct_change().dropna()
-    annual_returns = annual_prices.pct_change().dropna()
-    # Convert to DataFrames
-    monthly_returns = pd.DataFrame(monthly_returns)
-    monthly_returns.columns = ['Monthly Returns']
-    annual_returns = pd.DataFrame(annual_returns)
-    annual_returns.columns = ['Annual Returns']
-    return monthly_returns, annual_returns
+    articles_list = []
+    for m in matches:
+        # Article ID
+        article_id_match = re.search(r"Article (\d+)", m)
+        article_id = "A" + article_id_match.group(1) if article_id_match else "A?"
 
-# Compute last two years of monthly returns
-def compute_last_two_years_returns(df):
-    if 'Adj Close' not in df.columns or df.empty:
-        raise ValueError("'Adj Close' column is required in the dataframe and it must not be empty.")
-    adj_close = df['Adj Close']
-    if isinstance(adj_close, pd.DataFrame):
-        adj_close = adj_close.iloc[:, 0]
-    monthly_prices = adj_close.resample('MS').first()
-    monthly_returns = monthly_prices.pct_change().dropna()
-    last_two_years_returns = monthly_returns.tail(24)
-    last_two_years_returns = pd.DataFrame(last_two_years_returns)
-    last_two_years_returns.columns = ['Monthly Returns']
-    return last_two_years_returns
+        # Assign sectors based on keywords (demo)
+        sectors = ["Textiles", "Mining", "Manufacturing", "Transport",
+                   "Pharmaceuticals", "Software", "Financial",
+                   "Food & Beverage", "Construction", "Services"]
+        applies_to = []
+        for sector in sectors:
+            if re.search(sector, m, re.I):
+                applies_to.append(sector)
+        if not applies_to:
+            applies_to = ["all"]
 
-# Normalize stock prices
-def normalize_stock_prices(df):
-    if 'Adj Close' not in df.columns or df.empty:
-        raise ValueError("'Adj Close' column is required in the dataframe and it must not be empty.")
-    adj_close = df['Adj Close']
-    if isinstance(adj_close, pd.DataFrame):
-        adj_close = adj_close.iloc[:, 0]
-    normalized_prices = (adj_close / adj_close.iloc[0]) * 1000
-    return pd.DataFrame({'Normalized Price': normalized_prices}, index=df.index)
+        # Assign tags based on keywords
+        tags = []
+        if re.search(r"environment|climate|sustainability", m, re.I):
+            tags.append("adverse_environmental_impact")
+        if re.search(r"human rights|labour|workers", m, re.I):
+            tags.append("adverse_human_rights_impact")
+        if re.search(r"supply chain|supplier|due diligence", m, re.I):
+            tags.append("supply_chain")
 
-# Plot historical prices
-def plot_historical_prices(df, symbol):
-    if 'Adj Close' in df.columns:
-        close_col = 'Adj Close'
-    elif 'close' in df.columns:
-        close_col = 'close'
-    else:
-        raise ValueError("No 'Adj Close' or 'close' column found in DataFrame.")
-    plt.figure(figsize=(14, 7))
-    plt.plot(df.index, df[close_col], label='Close Price')
-    plt.title(f"Historical Close Prices for {symbol}")
-    plt.xlabel("Date")
-    plt.ylabel("Price")
-    plt.legend()
-    plt.grid(True)
-    plt.savefig(f'static/history/{symbol}.png')
-    plt.close()
-
-# Analyze distribution of returns
-def analyze_distribution_of_returns(symbol, monthly_returns, annual_returns):
-    # Compute descriptive statistics
-    monthly_stats = {
-        'Mean': monthly_returns['Monthly Returns'].mean(),
-        'Median': monthly_returns['Monthly Returns'].median(),
-        'Std Dev': monthly_returns['Monthly Returns'].std(),
-        'Skewness': stats.skew(monthly_returns['Monthly Returns']),
-        'Kurtosis': stats.kurtosis(monthly_returns['Monthly Returns'])
-    }
-    annual_stats = {
-        'Mean': annual_returns['Annual Returns'].mean(),
-        'Median': annual_returns['Annual Returns'].median(),
-        'Std Dev': annual_returns['Annual Returns'].std(),
-        'Skewness': stats.skew(annual_returns['Annual Returns']),
-        'Kurtosis': stats.kurtosis(annual_returns['Annual Returns'])
-    }
-    # Plot distributions
-    fig, axes = plt.subplots(nrows=1, ncols=2, figsize=(14, 6))
-    sns.histplot(monthly_returns['Monthly Returns'], kde=True, ax=axes[0])
-    axes[0].set_title(f'Monthly Returns Distribution for {symbol}')
-    axes[0].set_xlabel('Monthly Returns')
-    axes[0].set_ylabel('Frequency')
-    sns.histplot(annual_returns['Annual Returns'], kde=True, ax=axes[1])
-    axes[1].set_title(f'Annual Returns Distribution for {symbol}')
-    axes[1].set_xlabel('Annual Returns')
-    axes[1].set_ylabel('Frequency')
-    plt.tight_layout()
-    plt.savefig(f'static/stats/{symbol}.png', bbox_inches='tight')
-    plt.close()
-    return monthly_stats, annual_stats
-
-# Generate the financial ratios table
-def financial_ratios_table(symbol, df):
-    fig, ax = plt.subplots(figsize=(12, 2))
-    ax.axis('off')
-    table = ax.table(
-        cellText=df.values,
-        colLabels=df.columns,
-        loc='center',
-        cellLoc='center'
-    )
-    table.auto_set_font_size(False)
-    table.set_fontsize(10)
-    table.auto_set_column_width(col=list(range(len(df.columns))))
-    plt.title(f"Financial Ratios for {symbol}", fontsize=14, fontweight='bold')
-    plt.savefig(f'static/ratios/{symbol}.png', bbox_inches='tight')
-    plt.close()
-
-# Fetch financial data from Alpha Vantage
-def get_alpha_vantage_data(api_key, symbol):
-    base_url = "https://www.alphavantage.co/query"
-    # Desired financial fields
-    balance_sheet_fields = [
-        "shortLongTermDebtTotal", "totalShareholderEquity",
-        "shortTermDebt", "longTermDebt", "capitalLeaseObligations"
-    ]
-    cashflow_fields = ["operatingCashflow", "capitalExpenditures"]
-    income_fields = ["totalRevenue"]
-    overview_fields = [
-        "EPS", "PERatio", "ProfitMargin",
-        "PriceToSalesRatioTTM", "ReturnOnEquityTTM"
-    ]
-
-    def fetch_data(function):
-        response = requests.get(base_url, params={
-            "function": function,
-            "symbol": symbol,
-            "apikey": api_key
+        # Demo: fixed obligation/penalty
+        articles_list.append({
+            "id": article_id,
+            "title": f"Article {article_id}",
+            "text": m.strip(),
+            "obligation": "shall_require",
+            "penalty": {"fine_per_violation": 10000, "max_fine": 500000},
+            "applies_to": applies_to,
+            "tags": tags
         })
-        if response.status_code == 200:
-            return response.json()
-        else:
-            print(f"Error fetching {function} data for {symbol}. Status code: {response.status_code}")
-            return None
-
-    # Fetch data
-    balance_sheet_response = fetch_data("BALANCE_SHEET")
-    cashflow_response = fetch_data("CASH_FLOW")
-    income_response = fetch_data("INCOME_STATEMENT")
-    overview_response = fetch_data("OVERVIEW")
-    if not (balance_sheet_response and cashflow_response and income_response and overview_response):
-        return None
-
-    # Extract and compile the desired data
-    results = {}
-    for field in balance_sheet_fields:
-        results[field] = balance_sheet_response.get('annualReports', [{}])[0].get(field, '0')
-    for field in cashflow_fields:
-        results[field] = cashflow_response.get('annualReports', [{}])[0].get(field, '0')
-    for field in income_fields:
-        results[field] = income_response.get('annualReports', [{}])[0].get(field, '0')
-    for field in overview_fields:
-        results[field] = overview_response.get(field, '0')
-    return results
-
-# Extract and compute financial ratios
-def extract_convert_and_compute_alpha_data(data):
-    # Ensure all required fields are present
-    fields = [
-        "shortLongTermDebtTotal", "totalShareholderEquity", "shortTermDebt",
-        "longTermDebt", "capitalLeaseObligations", "operatingCashflow",
-        "capitalExpenditures", "totalRevenue", "ReturnOnEquityTTM",
-        "ProfitMargin", "PriceToSalesRatioTTM", "EPS", "PERatio"
-    ]
-    for field in fields:
-        if field not in data or data[field] == 'None':
-            raise ValueError(f"Missing or invalid value for required field: {field}")
+    return articles_list
+# ------------------------------
+# Step 4: Define company risk scoring
+# ------------------------------
+def company_risk_score(company, scenario_changes={}):
+    score = 0
+    threshold_employee = scenario_changes.get("threshold_employee_count", 1000)
+    threshold_turnover = scenario_changes.get("threshold_global_turnover", 500_000_000)
     
-    try:
-        # Convert strings to floats
-        shortLongTermDebtTotal = float(data['shortLongTermDebtTotal'])
-        totalShareholderEquity = float(data['totalShareholderEquity'])
-        shortTermDebt = float(data['shortTermDebt'])
-        longTermDebt = float(data['longTermDebt'])
-        capitalLeaseObligations = float(data['capitalLeaseObligations'])
-        operatingCashflow = float(data['operatingCashflow'])
-        capitalExpenditures = float(data['capitalExpenditures'])
-        totalRevenue = float(data['totalRevenue'])
-        ReturnOnEquityTTM = float(data['ReturnOnEquityTTM'])
-        ProfitMargin = float(data['ProfitMargin'])
-        PriceToSalesRatioTTM = float(data['PriceToSalesRatioTTM'])
-        EPS = float(data['EPS'])
-        PERatio = float(data['PERatio'])
-        # Calculations
-        DebtToEquity = (
-            shortLongTermDebtTotal / totalShareholderEquity
-            if totalShareholderEquity != 0 else 0
-        )
-        FCF = operatingCashflow - capitalExpenditures
-        invested_capital = (
-            totalShareholderEquity + shortTermDebt +
-            longTermDebt + capitalLeaseObligations
-        )
-        FCF_to_Sales = FCF / totalRevenue if totalRevenue != 0 else 0
-        CROIC = FCF / invested_capital if invested_capital != 0 else 0
-        # Compile results into DataFrame
-        results_df = pd.DataFrame({
-            'DebtToEquity': [DebtToEquity],
-            'ReturnOnEquityTTM': [ReturnOnEquityTTM],
-            'ProfitMargin': [ProfitMargin],
-            'PriceToSalesRatioTTM': [PriceToSalesRatioTTM],
-            'EPS': [EPS],
-            'FCF': [FCF],
-            'InvestedCapital': [invested_capital],
-            'PERatio': [PERatio],
-            'FCF_to_Sales': [FCF_to_Sales],
-            'CROIC': [CROIC]
-        })
-        return results_df
-    except Exception as e:
-        print(f"Error in extracting and computing alpha data: {e}")
-        return None
+    if company['is_eu_member_state']:
+        score += 2
+    if company['employee_count_fte'] > threshold_employee:
+        score += 3
+    if company['global_turnover_eur'] > threshold_turnover:
+        score += 3
+    if company['franchising_model']:
+        score += 1
+    if company['has_eu_branch']:
+        score += 2
+    
+    multiplier = scenario_changes.get("risk_score_multiplier", 1)
+    score = int(score * multiplier)
+    
+    return score
 
-def main():
-    api_key = ALPHA_VANTAGE_API_KEY  # Use the API key imported from config.py
-    symbol = input("Enter a stock symbol: ").upper()
+# ------------------------------
+# Step 5: Match relevant articles (random for demo)
+# ------------------------------
+all_articles = list(article_dict.keys())
 
-    # Fetch historical prices using yfinance
-    print("Fetching historical prices using yfinance...")
-    df_yfinance = get_historical_prices_yfinance(symbol)
-    if df_yfinance is not None and not df_yfinance.empty:
-        print("Historical prices fetched successfully.")
-        # Ensure the index is datetime
-        df_yfinance.index = pd.to_datetime(df_yfinance.index)
+def match_articles_random():
+    k = min(len(all_articles), random.randint(2, 4))
+    return random.sample(all_articles, k=k)
 
-        # Compute returns
-        print("Computing returns...")
-        monthly_returns, annual_returns = compute_returns(df_yfinance)
+# ------------------------------
+# Step 6: Define obligations (simple demo)
+# ------------------------------
+obligations_demo = [
+    "Implement due diligence procedures",
+    "Monitor supply chain risks",
+    "Engage with stakeholders",
+    "Report sustainability metrics",
+    "Provide remediation when harm occurs"
+]
 
-        # Compute last two years of monthly returns
-        last_two_years_returns = compute_last_two_years_returns(df_yfinance)
+# ------------------------------
+# Step 7: Define future scenarios
+# ------------------------------
+future_scenarios = {
+    "2024 - Today": {},
+    "2026 - Expected amendments": {
+        "threshold_employee_count": 500,
+        "activate_articles": ["Article 16"],
+        "risk_score_multiplier": 1.1
+    },
+    "2030 - Strict climate": {
+        "threshold_global_turnover": 300_000_000,
+        "activate_articles": ["Article 11", "Article 17"],
+        "risk_score_multiplier": 1.25
+    }
+}
 
-        # Normalize stock prices
-        print("Normalizing stock prices...")
-        normalized_prices = normalize_stock_prices(df_yfinance)
+# Select scenario here
+selected_scenario = "2030 - Strict climate"
+scenario_changes = future_scenarios[selected_scenario]
 
-        # Plot historical prices
-        print("Plotting historical prices...")
-        plot_historical_prices(df_yfinance, symbol)
+# ------------------------------
+# Step 8: Assign top 5 high-risk companies
+# ------------------------------
+df['risk_score'] = df.apply(lambda row: company_risk_score(row, scenario_changes), axis=1)
+top5 = df.sort_values(by='risk_score', ascending=False).head(5)
 
-        # Analyze distribution of returns
-        print("Analyzing distribution of returns...")
-        monthly_stats, annual_stats = analyze_distribution_of_returns(
-            symbol, monthly_returns, annual_returns
-        )
-        print("Monthly Returns Statistics:")
-        for key, value in monthly_stats.items():
-            print(f"{key}: {value}")
-        print("\nAnnual Returns Statistics:")
-        for key, value in annual_stats.items():
-            print(f"{key}: {value}")
-    else:
-        print("No data retrieved from yfinance.")
-        return  # Exit if data retrieval failed
-
-    # Fetch financial data from Alpha Vantage
-    print("\nFetching financial data from Alpha Vantage...")
-    financial_data = get_alpha_vantage_data(api_key, symbol)
-    if financial_data is not None:
-        # Extract and compute financial ratios
-        print("Extracting and computing financial ratios...")
-        ratios_df = extract_convert_and_compute_alpha_data(financial_data)
-        if ratios_df is not None:
-            print("\nFinancial Ratios:")
-            print(ratios_df)
-
-            # Generate financial ratios table
-            print("Generating financial ratios table...")
-            financial_ratios_table(symbol, ratios_df)
-        else:
-            print("Failed to compute financial ratios.")
-    else:
-        print("No financial data retrieved from Alpha Vantage.")
-
-if __name__ == "__main__":
-    main()
+for idx, row in top5.iterrows():
+    matched_articles = match_articles_random()
+    activated_articles = scenario_changes.get("activate_articles", [])
+    all_matched_articles = matched_articles + activated_articles
+    
+    print(f"\nCompany: {row['company_name']}")
+    print(f"Risk Score ({selected_scenario}): {row['risk_score']}")
+    print(f"Likely applicable articles: {all_matched_articles}")
+    print(f"Obligations: {random.sample(obligations_demo, k=random.randint(2,4))}")
